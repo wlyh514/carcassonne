@@ -1,7 +1,7 @@
 use crate::utils::UnionFind;
 use std::collections::HashSet;
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Clone)]
 pub enum Segment {
     Road,
     City { coat_of_arms: u32 },
@@ -47,9 +47,9 @@ pub struct Object {
 }
 
 impl Object {
-    pub fn from_segments<I>(segments: I) -> Option<Self>
+    pub fn from_segments<'a, I>(segments: I) -> Option<Self>
     where
-        I: Iterator<Item = (Segment, (u32, u32))>,
+        I: Iterator<Item = (&'a Segment, (u32, u32))>,
     {
         // Get the first segment
         let mut iter = segments.peekable();
@@ -58,10 +58,10 @@ impl Object {
             None => return None,
         };
 
-        let mut obj = Object::from_segment(first_segment, first_position);
+        let mut obj = Object::from_segment(&first_segment, first_position);
 
         for (segment, position) in iter {
-            if let Err(e) = obj.add_segment(segment, position) {
+            if let Err(e) = obj.add_segment(&segment, position) {
                 println!("Error adding segment: {:?}, {}", (segment, position), e);
                 return None;
             }
@@ -69,21 +69,21 @@ impl Object {
         Some(obj)
     }
 
-    fn from_segment(segment: Segment, position: (u32, u32)) -> Self {
+    fn from_segment(segment: &Segment, position: (u32, u32)) -> Self {
         Self {
             size: 1,
             segment_positions: HashSet::from([position]),
-            variant: segment,
+            variant: segment.clone(),
         }
     }
 
-    fn add_segment(&mut self, segment: Segment, position: (u32, u32)) -> Result<(), String> {
+    fn add_segment(&mut self, segment: &Segment, position: (u32, u32)) -> Result<(), String> {
         if self.segment_positions.contains(&position) {
             return Ok(());
         }
         self.size += 1;
         self.segment_positions.insert(position);
-        self.variant.merge(&segment)?;
+        self.variant.merge(segment)?;
         Ok(())
     }
 }
@@ -110,13 +110,13 @@ impl Board {
         }
     }
 
-    fn get_segment_at(&self, x: u32, y: u32, z: u8) -> Option<Segment> {
+    fn get_segment_at(&self, x: u32, y: u32, z: u8) -> Option<&Segment> {
         self.tile_arrangement[x as usize][y as usize]
             .as_ref()
             .and_then(|tile| {
                 tile.iter()
                     .find(|(_, positions)| positions.contains(&z))
-                    .map(|(seg, _)| *seg)
+                    .map(|(seg, _)| seg)
             })
     }
 
